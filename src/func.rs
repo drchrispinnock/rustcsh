@@ -1129,7 +1129,7 @@ impl Shell {
 
     pub fn xecho(&mut self, sep: Char, v: &[Str]) {
         let mut nonl = false;
-        let mut echo_style = 1; // BSD_ECHO
+        let mut echo_style = ECHO_STYLE;
         if let Some(vp) = self.adrof("echo_style") {
             if let Some(s) = vp.first() {
                 if eq(s, "bsd") {

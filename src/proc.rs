@@ -81,10 +81,10 @@ pub static SIGNALS: &[(i32, &str, &str)] = &[
 /// The Linux set: no SIGEMT/SIGINFO, and SIGSTKFLT, SIGPWR and SIGPOLL
 /// instead. SIGIO's mesginit() entry is skipped where SIGPOLL == SIGIO, and
 /// SIGABRT, SIGCHLD and SIGSYS come before the SIGIOT, SIGCLD and SIGUNUSED
-/// aliases, so those names win. The realtime signals (RTMIN..RTMAX) are not
-/// in this table yet.
+/// aliases, so those names win. The realtime signals are appended at runtime
+/// (see SIGNALS below).
 #[cfg(not(target_vendor = "apple"))]
-pub static SIGNALS: &[(i32, &str, &str)] = &[
+static BASE_SIGNALS: &[(i32, &str, &str)] = &[
     (libc::SIGHUP, "HUP", "Hangup"),
     (libc::SIGINT, "INT", "Interrupt"),
     (libc::SIGQUIT, "QUIT", "Quit"),
@@ -117,6 +117,39 @@ pub static SIGNALS: &[(i32, &str, &str)] = &[
     (libc::SIGPWR, "PWR", "Power failure"),
     (libc::SIGSYS, "SYS", "Bad system call"),
 ];
+
+/// BASE_SIGNALS plus mesginit()'s realtime entries. glibc's SIGRTMIN/SIGRTMAX
+/// are runtime values (it reserves the first few for itself), so, as in C,
+/// they are filled in at startup: the first four and last four, each only if
+/// it lies strictly inside the range (RTMIN itself always, RTMAX if > RTMIN).
+#[cfg(not(target_vendor = "apple"))]
+pub static SIGNALS: std::sync::LazyLock<Vec<(i32, &'static str, &'static str)>> = std::sync::LazyLock::new(|| {
+    let mut v = BASE_SIGNALS.to_vec();
+    let (min, max) = (libc::SIGRTMIN(), libc::SIGRTMAX());
+    let nsig = 65; // NSIG on Linux
+    if min > 0 && min < nsig {
+        v.push((min, "RTMIN", "First Realtime Signal"));
+        for (k, iname, pname) in [(1, "RTMIN+1", "Second Realtime Signal"), (2, "RTMIN+2", "Third Realtime Signal"), (3, "RTMIN+3", "Fourth Realtime Signal")] {
+            if min + k < max && min + k < nsig {
+                v.push((min + k, iname, pname));
+            }
+        }
+    }
+    if max > 0 && max < nsig {
+        for (k, iname, pname) in [
+            (3, "RTMAX-3", "Fourth Last Realtime Signal"),
+            (2, "RTMAX-2", "Third Last Realtime Signal"),
+            (1, "RTMAX-1", "Second Last Realtime Signal"),
+            (0, "RTMAX", "Last Realtime Signal"),
+        ] {
+            // mesg[] is indexed by number: an entry already set keeps its name
+            if max - k > min && !v.iter().any(|e| e.0 == max - k) {
+                v.push((max - k, iname, pname));
+            }
+        }
+    }
+    v
+});
 
 pub fn sig_iname(n: i32) -> Option<&'static str> {
     SIGNALS.iter().find(|s| s.0 == n).map(|s| s.1)

@@ -38,7 +38,50 @@ use printf::Arg;
 use set::*;
 use shell::*;
 
-pub const VERSION: &str = "tcsh 6.24.16 (Astron) 2025-07-09 (aarch64-apple-darwin) options wide,nls,dl,al,kan,sm,rh,color,filec";
+/// $version. The host triple in parentheses is configure's `$host` (the C
+/// build prints e.g. "aarch64-apple-darwin" or "x86_64-unknown-linux").
+fn version() -> String {
+    #[cfg(target_vendor = "apple")]
+    const HOST: &str = "apple-darwin";
+    #[cfg(not(target_vendor = "apple"))]
+    const HOST: &str = "unknown-linux";
+    format!(
+        "tcsh 6.24.16 (Astron) 2025-07-09 ({}-{}) options wide,nls,dl,al,kan,sm,rh,color,filec",
+        std::env::consts::ARCH,
+        HOST
+    )
+}
+
+/// getmachine() from host.defs: $HOSTTYPE, $VENDOR, $OSTYPE, $MACHTYPE.
+#[cfg(target_vendor = "apple")]
+fn getmachine(sh: &mut Shell) {
+    sh.tsetenv("HOSTTYPE", &s2c(if cfg!(target_arch = "aarch64") { "arm64mac" } else { "intel-mac" }));
+    sh.tsetenv("VENDOR", &s2c("apple"));
+    sh.tsetenv("OSTYPE", &s2c("darwin"));
+    sh.tsetenv("MACHTYPE", &s2c(if cfg!(target_arch = "aarch64") { "aarch64" } else { "x86_64" }));
+}
+
+/// The linux/GLIBC entry: machine from uname(), $OSTYPE kept if already set
+/// (else "linux"), HOSTTYPE = machine-ostype; VENDOR is "intel" only on i386.
+#[cfg(not(target_vendor = "apple"))]
+fn getmachine(sh: &mut Shell) {
+    let mach = unsafe {
+        let mut u: libc::utsname = std::mem::zeroed();
+        if libc::uname(&mut u) != -1 {
+            std::ffi::CStr::from_ptr(u.machine.as_ptr()).to_string_lossy().into_owned()
+        } else {
+            "unknown".to_string()
+        }
+    };
+    let ostype = match sh.tgetenv(&s2c("OSTYPE")) {
+        Some(v) => c2s(&v),
+        None => "linux".to_string(),
+    };
+    sh.tsetenv("HOSTTYPE", &s2c(&format!("{}-{}", mach, ostype)));
+    sh.tsetenv("VENDOR", &s2c(if cfg!(target_arch = "x86") { "intel" } else { "unknown" }));
+    sh.tsetenv("OSTYPE", &s2c(&ostype));
+    sh.tsetenv("MACHTYPE", &s2c(&mach));
+}
 
 const HELP_STRING: &str = "\
 -b file\t\tbatch mode, read and execute commands from `file' \n\
@@ -195,12 +238,10 @@ fn tcsh_main(sh: &mut Shell, argv: Vec<Vec<u8>>) -> i32 {
     }
     sig::catch_sigalrm();
     sh.setstatus(0);
-    // getmachine
-    sh.tsetenv("HOSTTYPE", &s2c(if cfg!(target_arch = "aarch64") { "arm64mac" } else { "intel-mac" }));
-    sh.tsetenv("VENDOR", &s2c("apple"));
-    sh.tsetenv("OSTYPE", &s2c("darwin"));
-    sh.tsetenv("MACHTYPE", &s2c(if cfg!(target_arch = "aarch64") { "aarch64" } else { "x86_64" }));
-    sh.setcopy("echo_style", &s2c("bsd"), VAR_READWRITE);
+    getmachine(&mut *sh);
+    // Publish the selected echo style (csh-named shells always get bsd)
+    let es = if sh.tcsh { echo_style_name(ECHO_STYLE) } else { "bsd" };
+    sh.setcopy("echo_style", &s2c(es), VAR_READWRITE);
     sh.shlvl(1);
     let home = getenv_b("HOME").map(|h| quoted(&bytes2c(&h)));
     match &home {
@@ -332,7 +373,7 @@ fn tcsh_main(sh: &mut Shell, argv: Vec<Vec<u8>>) -> i32 {
         }
     }
     // fix_version
-    sh.setcopy("version", &s2c(VERSION), VAR_READWRITE);
+    sh.setcopy("version", &s2c(&version()), VAR_READWRITE);
     sh.setcopy("tcsh", &s2c("6.24.16"), VAR_READWRITE);
 
     if args.len() > 1 && args[1] == b"--version" {

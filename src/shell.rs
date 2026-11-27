@@ -1468,3 +1468,20 @@ fn need_save_fd(d1: i32, d2: i32) -> bool {
             && (s1.st_ino != s2.st_ino || s1.st_dev != s2.st_dev)
     }
 }
+
+/// ECHO_STYLE from sh.h / config_p.h, as the xecho() bitmask (1 = BSD -n,
+/// 2 = SYSV backslash escapes): the linux config selects BOTH_ECHO, Darwin
+/// leaves the BSD_ECHO default.
+#[cfg(target_vendor = "apple")]
+pub const ECHO_STYLE: i32 = 1;
+#[cfg(not(target_vendor = "apple"))]
+pub const ECHO_STYLE: i32 = 3;
+
+pub fn echo_style_name(style: i32) -> &'static str {
+    match style {
+        0 => "none",
+        1 => "bsd",
+        2 => "sysv",
+        _ => "both",
+    }
+}
