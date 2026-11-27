@@ -1,0 +1,18 @@
+[package]
+name = "tcsh"
+version = "6.24.16"
+edition = "2021"
+description = "tcsh reimplemented in Rust"
+license-file = "LICENSE.md"
+repository = "https://github.com/drchrispinnock/rustcsh"
+
+[[bin]]
+name = "rustcsh"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+
+[profile.release]
+panic = "unwind"
+debug = 1
