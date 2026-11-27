@@ -623,7 +623,10 @@ pub fn group_name(gid: libc::gid_t) -> Option<Vec<u8>> {
 pub fn ctime_str(t: i64) -> String {
     unsafe {
         let tt: libc::time_t = t as libc::time_t;
-        let p = libc::ctime(&tt);
+        // ctime() is not bound by libc on every platform; ctime_r is the same
+        // formatting (needs a 26-byte buffer).
+        let mut buf = [0 as libc::c_char; 64];
+        let p = libc::ctime_r(&tt, buf.as_mut_ptr());
         if p.is_null() {
             return String::new();
         }

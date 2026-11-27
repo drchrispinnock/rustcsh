@@ -32,6 +32,13 @@ pub const EX_IO: usize = 0;
 pub const ED_IO: usize = 1;
 pub const QU_IO: usize = 2;
 
+/// Control characters Rawmode() disables (`#ifdef VDSUSP` in ed.term.c; the
+/// delayed-suspend character exists only in the BSD termios).
+#[cfg(target_vendor = "apple")]
+const ED_CHARS: &[usize] = &[libc::VSTART, libc::VSTOP, libc::VDSUSP, libc::VLNEXT, libc::VDISCARD, libc::VREPRINT, libc::VWERASE];
+#[cfg(not(target_vendor = "apple"))]
+const ED_CHARS: &[usize] = &[libc::VSTART, libc::VSTOP, libc::VLNEXT, libc::VDISCARD, libc::VREPRINT, libc::VWERASE];
+
 pub struct TermState {
     pub got: bool,
     pub strs: Vec<Option<Vec<u8>>>,
@@ -448,7 +455,7 @@ impl Shell {
         t.c_cflag = (t.c_cflag & !(m[2].1 as libc::tcflag_t)) | m[2].0 as libc::tcflag_t;
         t.c_lflag = (t.c_lflag & !(m[3].1 as libc::tcflag_t)) | m[3].0 as libc::tcflag_t;
         // characters the editor handles itself
-        for cc in [libc::VSTART, libc::VSTOP, libc::VDSUSP, libc::VLNEXT, libc::VDISCARD, libc::VREPRINT, libc::VWERASE] {
+        for &cc in ED_CHARS {
             t.c_cc[cc] = 0xff;
         }
         t.c_cc[libc::VMIN] = 1;

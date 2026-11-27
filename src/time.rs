@@ -92,14 +92,14 @@ impl Shell {
             }
         }
         unsafe {
-            *libc::__error() = 0;
+            *errno_ptr() = 0;
             let oval = libc::getpriority(libc::PRIO_PROCESS, 0);
-            if oval == -1 && *libc::__error() != 0 {
+            if oval == -1 && *errno_ptr() != 0 {
                 let e = strerror_last();
                 self.stderror(ERR_SYSTEM, &[Arg::S(b"getpriority"), Arg::S(e.as_bytes())]);
             }
             let n = nval as i32 + oval;
-            if libc::setpriority(libc::PRIO_PROCESS, 0, n) == -1 && *libc::__error() != 0 {
+            if libc::setpriority(libc::PRIO_PROCESS, 0, n) == -1 && *errno_ptr() != 0 {
                 let e = strerror_last();
                 self.stderror(ERR_SYSTEM, &[Arg::S(b"setpriority"), Arg::S(e.as_bytes())]);
             }

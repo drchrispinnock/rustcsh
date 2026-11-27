@@ -225,7 +225,7 @@ impl Shell {
         while off < b.len() {
             let r = unsafe { libc::write(fd, b[off..].as_ptr() as *const libc::c_void, b.len() - off) };
             if r <= 0 {
-                if r < 0 && unsafe { *libc::__error() } == libc::EINTR {
+                if r < 0 && unsafe { *errno_ptr() } == libc::EINTR {
                     continue;
                 }
                 break;
@@ -364,7 +364,7 @@ impl Shell {
             let mut b = [0u8; 1];
             let r = unsafe { libc::read(self.shin, b.as_mut_ptr() as *mut libc::c_void, 1) };
             if r < 0 {
-                if unsafe { *libc::__error() } == libc::EINTR {
+                if unsafe { *errno_ptr() } == libc::EINTR {
                     self.handle_pending_signals();
                     if self.term_h_val > 0 {
                         self.term_h_val = self.query_term_width();
@@ -516,7 +516,7 @@ impl Shell {
             let mut b = [0u8; 1];
             let r = unsafe { libc::read(self.shin, b.as_mut_ptr() as *mut libc::c_void, 1) };
             if r < 0 {
-                if unsafe { *libc::__error() } == libc::EINTR {
+                if unsafe { *errno_ptr() } == libc::EINTR {
                     self.handle_pending_signals();
                     continue;
                 }

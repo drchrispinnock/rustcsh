@@ -39,6 +39,10 @@ pub const JOBLIST: i32 = 0x100;
 const BIGINDEX: i32 = 9;
 const META: i32 = 0o200;
 
+/// mesg[] from sh.init.c, in the numeric order the OS's signals give it (the
+/// C table is indexed by signal number, so `kill -l` prints it in that order).
+/// Which entries exist is per-OS; this is the Darwin/BSD set.
+#[cfg(target_vendor = "apple")]
 pub static SIGNALS: &[(i32, &str, &str)] = &[
     (libc::SIGHUP, "HUP", "Hangup"),
     (libc::SIGINT, "INT", "Interrupt"),
@@ -71,6 +75,46 @@ pub static SIGNALS: &[(i32, &str, &str)] = &[
     (libc::SIGXFSZ, "XFSZ", "Filesize limit exceeded"),
     (libc::SIGVTALRM, "VTALRM", "Virtual time alarm"),
     (libc::SIGPROF, "PROF", "Profiling time alarm"),
+];
+
+/// The Linux set: no SIGEMT/SIGINFO, and SIGSTKFLT, SIGPWR and SIGPOLL
+/// instead. SIGIO's mesginit() entry is skipped where SIGPOLL == SIGIO, and
+/// SIGABRT, SIGCHLD and SIGSYS come before the SIGIOT, SIGCLD and SIGUNUSED
+/// aliases, so those names win. The realtime signals (RTMIN..RTMAX) are not
+/// in this table yet.
+#[cfg(not(target_vendor = "apple"))]
+pub static SIGNALS: &[(i32, &str, &str)] = &[
+    (libc::SIGHUP, "HUP", "Hangup"),
+    (libc::SIGINT, "INT", "Interrupt"),
+    (libc::SIGQUIT, "QUIT", "Quit"),
+    (libc::SIGILL, "ILL", "Illegal instruction"),
+    (libc::SIGTRAP, "TRAP", "Trace/BPT trap"),
+    (libc::SIGABRT, "ABRT", "Abort"),
+    (libc::SIGBUS, "BUS", "Bus error"),
+    (libc::SIGFPE, "FPE", "Floating exception"),
+    (libc::SIGKILL, "KILL", "Killed"),
+    (libc::SIGUSR1, "USR1", "User signal 1"),
+    (libc::SIGSEGV, "SEGV", "Segmentation fault"),
+    (libc::SIGUSR2, "USR2", "User signal 2"),
+    (libc::SIGPIPE, "PIPE", "Broken pipe"),
+    (libc::SIGALRM, "ALRM", "Alarm clock"),
+    (libc::SIGTERM, "TERM", "Terminated"),
+    (libc::SIGSTKFLT, "STKFLT", "Stack limit exceeded"),
+    (libc::SIGCHLD, "CHLD", "Child stopped or exited"),
+    (libc::SIGCONT, "CONT", "Continued"),
+    (libc::SIGSTOP, "STOP", "Suspended (signal)"),
+    (libc::SIGTSTP, "TSTP", "Suspended"),
+    (libc::SIGTTIN, "TTIN", "Suspended (tty input)"),
+    (libc::SIGTTOU, "TTOU", "Suspended (tty output)"),
+    (libc::SIGURG, "URG", "Urgent condition on I/O channel"),
+    (libc::SIGXCPU, "XCPU", "Cputime limit exceeded"),
+    (libc::SIGXFSZ, "XFSZ", "Filesize limit exceeded"),
+    (libc::SIGVTALRM, "VTALRM", "Virtual time alarm"),
+    (libc::SIGPROF, "PROF", "Profiling time alarm"),
+    (libc::SIGWINCH, "WINCH", "Window size changed"),
+    (libc::SIGPOLL, "POLL", "Pollable event occurred"),
+    (libc::SIGPWR, "PWR", "Power failure"),
+    (libc::SIGSYS, "SYS", "Bad system call"),
 ];
 
 pub fn sig_iname(n: i32) -> Option<&'static str> {
@@ -1130,13 +1174,13 @@ impl Shell {
                 }
                 if t.dflg & F_NICE != 0 {
                     let nval = t.nice;
-                    *libc::__error() = 0;
+                    *errno_ptr() = 0;
                     let oval = libc::getpriority(libc::PRIO_PROCESS, 0);
-                    if oval == -1 && *libc::__error() != 0 {
+                    if oval == -1 && *errno_ptr() != 0 {
                         let e = strerror_last();
                         self.stderror(ERR_SYSTEM, &[Arg::S(b"getpriority"), Arg::S(e.as_bytes())]);
                     }
-                    if libc::setpriority(libc::PRIO_PROCESS, 0, nval + oval) == -1 && *libc::__error() != 0 {
+                    if libc::setpriority(libc::PRIO_PROCESS, 0, nval + oval) == -1 && *errno_ptr() != 0 {
                         let e = strerror_last();
                         self.stderror(ERR_SYSTEM, &[Arg::S(b"setpriority"), Arg::S(e.as_bytes())]);
                     }
@@ -1149,7 +1193,7 @@ impl Shell {
                     None => pid,
                 };
                 unsafe {
-                    if libc::setpgid(pid, pgrp) == -1 && *libc::__error() == libc::EPERM {
+                    if libc::setpgid(pid, pgrp) == -1 && *errno_ptr() == libc::EPERM {
                         self.pcurrjob = None;
                         pgrp = pid;
                         libc::setpgid(pid, pgrp);

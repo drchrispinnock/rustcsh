@@ -35,11 +35,30 @@ pub const PATH_DEFPATH: &str = "/usr/bin:/bin";
 /// Marker payload for the error unwind (C's longjmp to reslab).
 pub struct Reset;
 
-extern "C" {
-    fn ___mb_cur_max() -> libc::c_int;
-}
+/// MB_CUR_MAX: a macro over a libc-private hook, spelled differently per libc.
+#[cfg(target_vendor = "apple")]
 pub fn mb_cur_max() -> i32 {
+    extern "C" {
+        fn ___mb_cur_max() -> libc::c_int;
+    }
     unsafe { ___mb_cur_max() }
+}
+#[cfg(not(target_vendor = "apple"))]
+pub fn mb_cur_max() -> i32 {
+    extern "C" {
+        fn __ctype_get_mb_cur_max() -> libc::size_t;
+    }
+    unsafe { __ctype_get_mb_cur_max() as i32 }
+}
+
+/// `errno`: a macro over a per-libc accessor.
+#[cfg(any(target_vendor = "apple", target_os = "freebsd", target_os = "dragonfly"))]
+pub unsafe fn errno_ptr() -> *mut libc::c_int {
+    libc::__error()
+}
+#[cfg(not(any(target_vendor = "apple", target_os = "freebsd", target_os = "dragonfly")))]
+pub unsafe fn errno_ptr() -> *mut libc::c_int {
+    libc::__errno_location()
 }
 
 pub fn setlocale_all() {
@@ -66,7 +85,7 @@ pub fn strerror_of_errno(e: i32) -> String {
     }
 }
 pub fn strerror_last() -> String {
-    strerror_of_errno(unsafe { *libc::__error() })
+    strerror_of_errno(unsafe { *errno_ptr() })
 }
 pub fn strerror_of(e: &std::io::Error) -> String {
     strerror_of_errno(e.raw_os_error().unwrap_or(0))
@@ -673,7 +692,7 @@ impl Shell {
         while off < buf.len() {
             let r = unsafe { libc::write(unit, buf[off..].as_ptr() as *const libc::c_void, buf.len() - off) };
             if r < 0 {
-                let e = unsafe { *libc::__error() };
+                let e = unsafe { *errno_ptr() };
                 if e == libc::EINTR {
                     continue;
                 }
@@ -776,7 +795,7 @@ impl Shell {
     pub fn force_read(&mut self, fd: i32, buf: &mut [u8]) -> isize {
         loop {
             let r = unsafe { libc::read(fd, buf.as_mut_ptr() as *mut libc::c_void, buf.len()) };
-            if r < 0 && unsafe { *libc::__error() } == libc::EINTR {
+            if r < 0 && unsafe { *errno_ptr() } == libc::EINTR {
                 self.handle_pending_signals();
                 continue;
             }
@@ -801,7 +820,7 @@ impl Shell {
                 libc::sigaction(libc::SIGTTIN, &old, std::ptr::null_mut());
             }
         }
-        unsafe { *libc::__error() = libc::EPERM };
+        unsafe { *errno_ptr() = libc::EPERM };
         -1
     }
 

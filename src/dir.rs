@@ -407,7 +407,7 @@ impl Shell {
         if chdir(&cp) {
             return Some(self.dgoto(cp));
         }
-        let errno = unsafe { *libc::__error() };
+        let errno = unsafe { *errno_ptr() };
         if errno != libc::ENOENT && errno != libc::ENOTDIR {
             let e = strerror_of_errno(errno);
             let cb = c2bytes(&cp);

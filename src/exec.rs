@@ -169,9 +169,9 @@ impl Shell {
         let cf = CString::new(f.clone()).unwrap_or_default();
         let args: Vec<CString> = st.iter().map(|w| c2cstring(w)).collect();
         let envp = self.build_envp();
-        unsafe { *libc::__error() = 0 };
+        unsafe { *errno_ptr() = 0 };
         exec_with(&cf, &args, &envp);
-        let errno = unsafe { *libc::__error() };
+        let errno = unsafe { *errno_ptr() };
         match errno {
             libc::ENOEXEC => {
                 let fd = unsafe { libc::open(cf.as_ptr(), libc::O_RDONLY) };

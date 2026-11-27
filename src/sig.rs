@@ -160,6 +160,8 @@ impl Shell {
     }
 
     fn auto_lock(&mut self) {
+        // crypt() lives in libc on Darwin, in libcrypt (libxcrypt) on glibc.
+        #[cfg_attr(not(target_vendor = "apple"), link(name = "crypt"))]
         extern "C" {
             fn crypt(key: *const libc::c_char, salt: *const libc::c_char) -> *mut libc::c_char;
         }
