@@ -456,7 +456,7 @@ impl Shell {
         t.c_lflag = (t.c_lflag & !(m[3].1 as libc::tcflag_t)) | m[3].0 as libc::tcflag_t;
         // characters the editor handles itself
         for &cc in ED_CHARS {
-            t.c_cc[cc] = 0xff;
+            t.c_cc[cc] = libc::_POSIX_VDISABLE;
         }
         t.c_cc[libc::VMIN] = 1;
         t.c_cc[libc::VTIME] = 0;

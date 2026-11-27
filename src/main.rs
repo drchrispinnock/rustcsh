@@ -10,6 +10,9 @@ mod func;
 mod gen {
     pub mod keymaps;
     pub mod termcaps;
+    // termios masks are OS-specific: generated per OS by tools/gen_tables.py
+    #[cfg_attr(target_vendor = "apple", path = "ttymodes_macos.rs")]
+    #[cfg_attr(not(target_vendor = "apple"), path = "ttymodes_linux.rs")]
     pub mod ttymodes;
 }
 mod glob;

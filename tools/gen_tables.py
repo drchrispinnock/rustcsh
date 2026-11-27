@@ -5,9 +5,10 @@ usage: gen_tables.py <c-src-dir> <configured-c-build-dir>
 
 The build dir is needed for config.h: ed.defns.c, ed.term.c and ed.init.c are
 run through the C preprocessor because their tables depend on OS #ifdefs.
-Writes rust/src/errors.rs, rust/src/cmap_table.rs and rust/src/gen/*.rs.
+Writes src/errors.rs, src/cmap_table.rs and src/gen/*.rs (gen/ttymodes_<os>.rs
+for the OS it runs on).
 """
-import os, re, subprocess, sys
+import os, platform, re, subprocess, sys
 
 SRC, BUILD = (os.path.abspath(a) for a in sys.argv[1:3])
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src')
@@ -111,11 +112,19 @@ def gen_termcaps():
     write('gen/termcaps.rs', out)
 
 
+def ceval(expr):
+    """Evaluate a preprocessed C integer expression: octal literals (glibc
+    writes the termios masks as 0000001) and U/L suffixes are not Python."""
+    expr = re.sub(r'\b0([0-7]+)\b', r'0o\1', expr)
+    expr = re.sub(r'\b((?:0[xX][0-9a-fA-F]+)|(?:0o[0-7]+)|\d+)[uUlL]+\b', r'\1', expr)
+    return eval(expr, {})
+
+
 def gen_ttymodes():
     pp = cpp('ed.term.c')
     i = pp.index('modelist[] = {')
     ents = re.findall(r'\{\s*"([^"]+)",\s*([^,]+?),\s*(\d+)\s*\}', pp[i + 14:pp.index('};', i)])
-    modes = [(n, eval(v, {}), int(t)) for n, v, t in ents]
+    modes = [(n, ceval(v), int(t)) for n, v, t in ents]
     i = pp.index('ttyperm_t ttylist = {')
     rows = []
     for name, rest in re.findall(r'\{\s*"(\w+:)",(.*?)\}', pp[i:pp.index('};', i)], re.S):
@@ -125,7 +134,7 @@ def gen_ttymodes():
             if ch == ',' and depth == 0:
                 k = p
                 break
-        rows.append((name, eval(rest[:k].strip() or '0', {}), eval(rest[k + 1:].strip() or '0', {})))
+        rows.append((name, ceval(rest[:k].strip() or '0'), ceval(rest[k + 1:].strip() or '0')))
     out = ["// Generated from ed.term.c (modelist, ttylist)", "pub static MODELIST: &[(&str, u64, usize)] = &["]
     out += [f'    ("{n}", {v:#x}, {t}),' for n, v, t in modes]
     out += ["];", "/// ttylist[EX_IO, ED_IO, QU_IO][iflag, oflag, cflag, lflag, chars] = (name, setmask, clrmask)",
@@ -133,7 +142,10 @@ def gen_ttymodes():
     for b in range(3):
         out.append("    [" + ", ".join(f'("{n}", {s:#x}, {c:#x})' for n, s, c in rows[b * 5:b * 5 + 5]) + "],")
     out.append("];")
-    write('gen/ttymodes.rs', out)
+    # The masks come from the OS's termios headers, so each OS gets its own
+    # file (selected by #[cfg] in main.rs); run this on each OS to refresh it.
+    osname = {'Darwin': 'macos'}.get(platform.system(), platform.system().lower())
+    write(f'gen/ttymodes_{osname}.rs', out)
 
 
 for g in (gen_errors, gen_cmap, gen_keymaps, gen_termcaps, gen_ttymodes):
