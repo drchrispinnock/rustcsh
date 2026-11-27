@@ -424,7 +424,6 @@ fn gmatch(name: &[Char], pat: &[u32], m_not: u32) -> bool {
         }
         let c = pc(p);
         let wk = name.get(n).copied().unwrap_or(0);
-        let mut failed = false;
         match c & M_MASK {
             M_ALL => {
                 while pc(p + 1) & M_MASK == M_ALL {
@@ -436,9 +435,7 @@ fn gmatch(name: &[Char], pat: &[u32], m_not: u32) -> bool {
                 continue;
             }
             M_ONE => {
-                if n >= name.len() {
-                    failed = true;
-                } else {
+                if n < name.len() {
                     n += 1;
                     p += 1;
                     continue;
@@ -446,9 +443,7 @@ fn gmatch(name: &[Char], pat: &[u32], m_not: u32) -> bool {
             }
             M_SET => {
                 let mut ok = false;
-                if n >= name.len() {
-                    failed = true;
-                } else {
+                if n < name.len() {
                     p += 1;
                     n += 1;
                     let negate = pc(p) & M_MASK == m_not;
@@ -472,24 +467,20 @@ fn gmatch(name: &[Char], pat: &[u32], m_not: u32) -> bool {
                         wc = pc(p) & M_CHAR;
                     }
                     p += 1;
-                    if ok == negate {
-                        failed = true;
-                    } else {
+                    if ok != negate {
                         continue;
                     }
                 }
             }
             _ => {
-                if n >= name.len() || wk != (c & M_CHAR) {
-                    failed = true;
-                } else {
+                if n < name.len() && wk == (c & M_CHAR) {
                     n += 1;
                     p += 1;
                     continue;
                 }
             }
         }
-        let _ = failed;
+        // no match at this position: backtrack to the last `*`
         if name_next != name_start && (name_end.is_none() || name_next <= name_end.unwrap()) {
             p = pat_next;
             n = name_next;
@@ -519,14 +510,6 @@ pub fn trim(v: &mut [Str]) {
             if (*c & INVALID_BYTE) != INVALID_BYTE {
                 *c &= TRIM;
             }
-        }
-    }
-}
-
-pub fn trim1(w: &mut Str) {
-    for c in w.iter_mut() {
-        if (*c & INVALID_BYTE) != INVALID_BYTE {
-            *c &= TRIM;
         }
     }
 }

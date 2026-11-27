@@ -504,40 +504,6 @@ impl Shell {
         }
     }
 
-    fn inputl_cooked(&mut self) -> Option<Str> {
-        let p = self.prompt_str.clone();
-        let mut out = Vec::new();
-        for c in p {
-            one_wctomb(&mut out, c & CHAR);
-        }
-        self.ed_write(&out);
-        let mut bytes: Vec<u8> = Vec::new();
-        loop {
-            let mut b = [0u8; 1];
-            let r = unsafe { libc::read(self.shin, b.as_mut_ptr() as *mut libc::c_void, 1) };
-            if r < 0 {
-                if unsafe { *errno_ptr() } == libc::EINTR {
-                    self.handle_pending_signals();
-                    continue;
-                }
-                break;
-            }
-            if r == 0 {
-                break;
-            }
-            bytes.push(b[0]);
-            if b[0] == b'\n' {
-                break;
-            }
-        }
-        if bytes.is_empty() {
-            return None;
-        }
-        let l = bytes2c(&bytes);
-        self.inputbuf = l.iter().copied().filter(|&c| c != '\n' as Char).collect();
-        Some(l)
-    }
-
     fn inputl_loop(&mut self) -> Option<Str> {
         loop {
             let (cmd, ch) = match self.get_next_command() {

@@ -1414,7 +1414,7 @@ impl Shell {
                         args += 1;
                     }
                     if star && !self.get_yn("Do you really want to delete all files? [N/y] ") {
-                        let mut tmp = we;
+                        let tmp = we;
                         while tmp < self.paraml.len()
                             && at0(self, tmp) != '\n' as Char
                             && at0(self, tmp) != ';' as Char

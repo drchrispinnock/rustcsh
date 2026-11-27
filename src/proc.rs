@@ -12,6 +12,7 @@ pub const PAEXITED: u64 = 1 << 3;
 pub const PSIGNALED: u64 = 1 << 4;
 pub const PNOTIFY: u64 = 1 << 5;
 pub const PTIME: u64 = 1 << 6;
+#[allow(dead_code)] // kept to mirror the C P* flag set
 pub const PAWAITED: u64 = 1 << 7;
 pub const PFOREGND: u64 = 1 << 8;
 pub const PDUMPED: u64 = 1 << 9;
@@ -333,7 +334,7 @@ impl Shell {
             libc::sigdelset(&mut pause_mask, libc::SIGCHLD);
             libc::sigaddset(&mut pause_mask, libc::SIGINT);
         }
-        let mut jobflags;
+        let jobflags;
         let r = self.catch_reset(|s| loop {
             s.handle_pending_signals();
             let members = s.job_members(job);

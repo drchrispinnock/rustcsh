@@ -10,7 +10,6 @@ pub enum Arg<'a> {
     S(&'a [u8]),
     /// Char* string
     W(&'a [Char]),
-    Null,
 }
 
 impl<'a> From<&'a str> for Arg<'a> {
@@ -344,6 +343,3 @@ pub fn sprintf(fmt: &str, args: &[Arg]) -> Vec<u8> {
     out
 }
 
-pub fn sprintf_s(fmt: &str, args: &[Arg]) -> String {
-    String::from_utf8_lossy(&sprintf(fmt, args)).into_owned()
-}

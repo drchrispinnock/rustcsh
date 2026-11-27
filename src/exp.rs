@@ -390,12 +390,11 @@ impl Shell {
         if at(ft) == 0 && at(ft - 1) == 'L' as Char {
             ft -= 1;
         }
-        let mut valtest: Char = 0;
         let mut errval = s2c("0");
         let mut pmask: u32 = 0xffff;
         let mut altout = false;
         if any(FILEVALS, at(ft)) {
-            valtest = at(ft);
+            let valtest = at(ft);
             ft += 1;
             errval = if valtest == 'F' as Char { s2c(":") } else { s2c("-1") };
             if valtest == 'P' as Char && at(ft) >= '0' as Char && at(ft) <= '7' as Char {

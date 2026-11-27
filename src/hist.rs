@@ -98,8 +98,6 @@ impl Shell {
     pub fn enthist(&mut self, event: i32, lp: Vec<Str>, docopy: bool, mflg: bool, _hlen: i32) -> usize {
         let dp = self.varval("histdup");
         let mut reuse: Option<usize> = None;
-        let mut ptime_hint = false;
-        let _ = ptime_hint;
         if !dp.is_empty() {
             if eq(&dp, "erase") {
                 if let Some(i) = self.histlist.iter().position(|h| h.hlex == lp) {
@@ -107,7 +105,6 @@ impl Shell {
                     if self.htime != 0 && ht > self.htime {
                         self.htime = ht;
                     }
-                    ptime_hint = true;
                     self.histlist.remove(i);
                 }
             } else if eq(&dp, "all") {

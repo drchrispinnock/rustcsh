@@ -26,7 +26,9 @@ pub const TC_LABEL: i32 = 12;
 pub const TC_LET: i32 = 13;
 pub const TC_SET: i32 = 14;
 pub const TC_SWITCH: i32 = 15;
+#[allow(dead_code)] // kept to mirror the C TC_* table
 pub const TC_TEST: i32 = 16;
+#[allow(dead_code)]
 pub const TC_THEN: i32 = 17;
 pub const TC_WHILE: i32 = 18;
 
