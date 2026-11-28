@@ -38,17 +38,17 @@ use printf::Arg;
 use set::*;
 use shell::*;
 
-/// $version. The host triple in parentheses is configure's `$host` (the C
-/// build prints e.g. "aarch64-apple-darwin" or "x86_64-unknown-linux").
-fn version() -> String {
-    #[cfg(target_vendor = "apple")]
-    const HOST: &str = "apple-darwin";
-    #[cfg(not(target_vendor = "apple"))]
-    const HOST: &str = "unknown-linux";
+/// tc.vers.c fix_version(): "rustcsh <version> <date> (machtype-vendor-ostype)
+/// options ...". Same layout as tcsh minus the C release's ORIGIN tag
+/// ("Astron"); like C, the triple comes from the environment getmachine() set.
+fn version(sh: &Shell) -> String {
+    let env = |n: &str| sh.tgetenv(&s2c(n)).map(|v| c2s(&v)).unwrap_or_else(|| "unknown".into());
     format!(
-        "tcsh 6.24.16 (Astron) 2025-07-09 ({}-{}) options wide,nls,dl,al,kan,sm,rh,color,filec",
-        std::env::consts::ARCH,
-        HOST
+        "rustcsh {} 2026-11-27 ({}-{}-{}) options wide,nls,dl,al,kan,sm,rh,color,filec",
+        env!("CARGO_PKG_VERSION"),
+        env("MACHTYPE"),
+        env("VENDOR"),
+        env("OSTYPE")
     )
 }
 
@@ -373,7 +373,8 @@ fn tcsh_main(sh: &mut Shell, argv: Vec<Vec<u8>>) -> i32 {
         }
     }
     // fix_version
-    sh.setcopy("version", &s2c(&version()), VAR_READWRITE);
+    let v = version(sh);
+    sh.setcopy("version", &s2c(&v), VAR_READWRITE);
     sh.setcopy("tcsh", &s2c("6.24.16"), VAR_READWRITE);
 
     if args.len() > 1 && args[1] == b"--version" {
